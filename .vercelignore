@@ -1,0 +1,10 @@
+# Keep the serverless bundle small — exclude everything not needed at runtime.
+tests/
+web/
+samples/
+requirements-dev.txt
+*.xlsx
+.cache/
+.pytest_cache/
+__pycache__/
+*.md

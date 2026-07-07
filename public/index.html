@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Excel Translator</title>
+  <style>
+    :root {
+      --bg: #0b1020; --card: #141a2e; --fg: #e8ecf5; --muted: #9aa4bd;
+      --accent: #5b8cff; --accent-2: #3ad29f; --border: #263149; --danger: #ff6b6b;
+    }
+    @media (prefers-color-scheme: light) {
+      :root { --bg:#f4f6fb; --card:#ffffff; --fg:#1a2233; --muted:#5a6683;
+              --accent:#3568f0; --accent-2:#12a97a; --border:#e2e7f2; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+           background:var(--bg); color:var(--fg); line-height:1.5; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 1.7rem; margin:.2em 0; }
+    .sub { color:var(--muted); margin-top:0; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px;
+            padding:22px; margin-top:20px; }
+    label { display:block; font-weight:600; margin:14px 0 6px; font-size:.92rem; }
+    input[type=file], select, input[type=number], textarea {
+      width:100%; padding:10px 12px; border-radius:9px; border:1px solid var(--border);
+      background:transparent; color:var(--fg); font-size:.95rem; }
+    textarea { min-height:70px; resize:vertical; font-family:inherit; }
+    .row { display:flex; gap:14px; flex-wrap:wrap; }
+    .row > div { flex:1; min-width:180px; }
+    .check { display:flex; align-items:center; gap:8px; font-weight:500; margin-top:12px; }
+    .check input { width:auto; }
+    details { margin-top:14px; border-top:1px solid var(--border); padding-top:8px; }
+    summary { cursor:pointer; font-weight:600; color:var(--muted); }
+    button { margin-top:20px; width:100%; padding:13px; border:0; border-radius:10px;
+             background:var(--accent); color:#fff; font-size:1rem; font-weight:700;
+             cursor:pointer; transition:.15s; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    button:hover:not(:disabled) { filter:brightness(1.08); }
+    .status { margin-top:18px; padding:14px; border-radius:10px; display:none;
+              border:1px solid var(--border); }
+    .status.show { display:block; }
+    .bar { height:8px; background:var(--border); border-radius:99px; overflow:hidden; margin-top:10px; }
+    .bar > i { display:block; height:100%; width:0; background:var(--accent-2); transition:width .2s; }
+    .metrics { display:flex; gap:18px; margin-top:12px; flex-wrap:wrap; }
+    .metric b { font-size:1.3rem; display:block; }
+    .metric span { color:var(--muted); font-size:.8rem; }
+    a.dl { display:inline-block; margin-top:14px; background:var(--accent-2); color:#04211a;
+           padding:11px 18px; border-radius:10px; text-decoration:none; font-weight:700; }
+    .err { color:var(--danger); }
+    .foot { color:var(--muted); font-size:.82rem; margin-top:28px; text-align:center; }
+    code { background:var(--border); padding:1px 6px; border-radius:5px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🌍 Excel Translator</h1>
+    <p class="sub">Upload a spreadsheet in any language and translate its text into the
+      language of your choice. Formulas, numbers and formatting stay intact.</p>
+
+    <div class="card">
+      <label for="file">1. Choose an Excel file (.xlsx)</label>
+      <input type="file" id="file" accept=".xlsx" />
+
+      <div class="row">
+        <div>
+          <label for="target">2. Translate into</label>
+          <select id="target"><option value="en">English</option></select>
+        </div>
+        <div>
+          <label for="source">Source language</label>
+          <select id="source"><option value="auto">Auto-detect</option></select>
+        </div>
+      </div>
+
+      <details>
+        <summary>Advanced options</summary>
+        <label class="check"><input type="checkbox" id="skip" checked />
+          Skip sheets already in the target language</label>
+        <label class="check"><input type="checkbox" id="formulas" />
+          Translate text inside formulas</label>
+        <label for="protect">Protected terms (never translate, one per line)</label>
+        <textarea id="protect" placeholder="EN&#10;Sunat&#10;Travefy"></textarea>
+        <div class="row">
+          <div>
+            <label for="include">Only these sheets (comma-separated, optional)</label>
+            <input type="text" id="include" placeholder="Sheet1, Sheet3" />
+          </div>
+          <div>
+            <label for="exclude">Exclude sheets (comma-separated, optional)</label>
+            <input type="text" id="exclude" placeholder="Notes, Summary" />
+          </div>
+        </div>
+      </details>
+
+      <button id="go" disabled>Translate</button>
+
+      <div class="status" id="status"></div>
+    </div>
+
+    <p class="foot">Source auto-detected · powered by Google Translate ·
+      <a href="/docs" style="color:var(--accent)">API docs</a></p>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const statusEl = $("status");
+
+function setStatus(html, cls="") {
+  statusEl.className = "status show " + cls;
+  statusEl.innerHTML = html;
+}
+
+// Populate language dropdowns from the API.
+(async () => {
+  try {
+    const res = await fetch("/api/languages");
+    const { languages } = await res.json();
+    const names = Object.keys(languages).sort();
+    const target = $("target"), source = $("source");
+    target.innerHTML = ""; source.innerHTML = '<option value="auto">Auto-detect</option>';
+    for (const name of names) {
+      const code = languages[name];
+      target.appendChild(new Option(name, code, code === "en", code === "en"));
+      source.appendChild(new Option(name, code));
+    }
+  } catch (e) { /* keep the built-in English default */ }
+})();
+
+$("file").addEventListener("change", () => { $("go").disabled = !$("file").files.length; });
+
+$("go").addEventListener("click", async () => {
+  const file = $("file").files[0];
+  if (!file) return;
+  $("go").disabled = true;
+  setStatus('Translating… this can take a moment for large files.<div class="bar"><i style="width:40%"></i></div>');
+
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("target_lang", $("target").value);
+  fd.append("source_lang", $("source").value);
+  fd.append("skip_target_language_sheets", $("skip").checked);
+  fd.append("translate_formulas", $("formulas").checked);
+  const protect = $("protect").value.split("\n").map(s => s.trim()).filter(Boolean).join(",");
+  if (protect) fd.append("protect", protect);
+  if ($("include").value.trim()) fd.append("include_sheets", $("include").value.trim());
+  if ($("exclude").value.trim()) fd.append("exclude_sheets", $("exclude").value.trim());
+
+  try {
+    const res = await fetch("/api/translate", { method: "POST", body: fd });
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { detail = (await res.json()).detail || detail; } catch (_) {}
+      setStatus(`<span class="err">Error: ${detail}</span>`, "");
+      $("go").disabled = false; return;
+    }
+    const summary = JSON.parse(res.headers.get("X-Translation-Summary") || "{}");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const dispo = res.headers.get("Content-Disposition") || "";
+    const name = (dispo.match(/filename="?([^"]+)"?/) || [])[1] || "translated.xlsx";
+
+    setStatus(`
+      <b>✅ Translation complete</b>
+      <div class="metrics">
+        <div class="metric"><b>${(summary.sheets_translated||[]).length}</b><span>sheets translated</span></div>
+        <div class="metric"><b>${summary.unique_strings ?? "–"}</b><span>unique strings</span></div>
+        <div class="metric"><b>${summary.cells_changed ?? "–"}</b><span>cells changed</span></div>
+      </div>
+      <a class="dl" href="${url}" download="${name}">⬇️ Download ${name}</a>`);
+  } catch (e) {
+    setStatus(`<span class="err">Request failed: ${e.message}</span>`);
+  } finally {
+    $("go").disabled = false;
+  }
+});
+</script>
+</body>
+</html>

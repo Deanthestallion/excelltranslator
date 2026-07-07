@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60,
+      "includeFiles": "{src,public}/**"
+    }
+  },
+  "env": {
+    "EXCELTRANSLATOR_CACHE_DIR": "/tmp/exceltranslator-cache"
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index" }
+  ]
+}

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+
+# App artifacts (generated)
+.cache/
+*_translated.xlsx
+*_en.xlsx
+*_es.xlsx
+*_fr.xlsx
+.translation_cache*.json
+
+# Real/sample workbooks — do NOT publish business data to a public repo.
+# Remove this line if you intentionally want to commit a sample file.
+samples/*.xlsx
+
+# Vercel
+.vercel/

@@ -1,0 +1,9 @@
+# Runtime dependencies for the Vercel serverless function (api/index.py).
+# Kept minimal so the function stays well under Vercel's size limit.
+# For full local development (Streamlit UI, tests) use requirements-dev.txt
+# or:  pip install -e ".[web,api,dev]"
+openpyxl>=3.1,<4
+deep_translator>=1.11,<2
+langdetect>=1.0.9,<2
+fastapi>=0.116
+python-multipart>=0.0.9
