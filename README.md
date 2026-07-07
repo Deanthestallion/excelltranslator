@@ -97,7 +97,42 @@ pytest
 The suite runs fully offline via a registered fake provider and covers the
 engine, options and the HTTP API (including a thread-safety regression test).
 
-## Deploy to Vercel
+## Deploy to Render (recommended — runs the whole app)
+
+Render runs **persistent** services, so unlike Vercel it can host the Streamlit
+UI *and* the API with no timeouts. `render.yaml` defines two web services:
+
+| Service | What it serves |
+|---|---|
+| `excel-translator-ui` | the Streamlit app (rich interactive UI) |
+| `excel-translator-api` | FastAPI: static UI at `/`, REST at `/api/*`, docs at `/docs` |
+
+Deploy:
+
+1. Push this repo to GitHub/GitLab (see below).
+2. In Render: **New +** → **Blueprint** → pick the repo. Render reads
+   `render.yaml` and creates both services.
+3. Each gets its own URL. (Free plan services spin down when idle and cold-start
+   on the next request.)
+
+Both build from `pyproject` extras (`pip install -e '.[web]'` / `'.[api]'`) and
+set `EXCELTRANSLATOR_CACHE_DIR=/tmp/...` so the cache works on the read-only-ish
+filesystem. Run the exact production command locally with:
+
+```bash
+uvicorn exceltranslator.server:app --host 0.0.0.0 --port 8000   # API + UI + docs
+```
+
+### Push to GitHub first
+```bash
+git remote add origin https://github.com/<you>/excel-translator.git
+git push -u origin main
+```
+The repo is already initialized and committed. `samples/*.xlsx` is git-ignored so
+your real workbook is **not** published — drop a non-sensitive sample in
+`samples/` if you want one in the repo.
+
+## Deploy to Vercel (API + static frontend only)
 
 Vercel is serverless, so the deployment is the **FastAPI API as a Python
 function** plus a **static HTML/JS frontend** (in `public/`) that calls it —
